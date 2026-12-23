@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ایپ صاف کریں</title>
+<style>
+  *{box-sizing:border-box;font-family:'Noto Naskh Arabic','Noto Nastaliq Urdu',Tahoma,sans-serif}
+  body{margin:0;padding:18px 16px;background:linear-gradient(180deg,#e9f7ee 0%,#f9fcfa 60%);color:#1b2a21;display:flex;justify-content:center}
+  .wrap{width:100%;max-width:440px;text-align:center}
+  h1{color:#14702a;font-size:24px;margin:14px 0 4px}
+  p{font-size:15px;line-height:2.1;margin:6px 0}
+  .card{background:#fff;border:1px solid #d6ebdc;border-radius:16px;padding:14px;margin:14px 0;text-align:right;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+  button,a.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px 12px;font-size:19px;font-weight:bold;cursor:pointer;margin:8px 0;color:#fff;text-decoration:none;background:linear-gradient(180deg,#27ae48,#15803a)}
+  a.btn.alt{background:#fff;color:#14702a;border:2px solid #1a8f35}
+  #log{font-size:14px;line-height:2.1;text-align:right;color:#35523f;white-space:pre-wrap;min-height:20px}
+  .ok{color:#14702a;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🧹 ایپ صاف کریں</h1>
+  <p>اگر ایپ پرانی شکل میں کھلتی ہے، نیا بٹن / نئی سہولت نظر نہیں آتی یا ایپ اٹکتی ہے تو یہ صفحہ فون میں محفوظ پرانی فائلیں صاف کر دیتا ہے۔</p>
+  <div class="card">
+    <p><b>✅ آپ کا ڈیٹا محفوظ رہتا ہے</b> — شیٹ کا ڈیٹا، لاگ اِن، اور وہ انٹریاں جو ابھی نیٹ نہ ہونے کی وجہ سے شیٹ میں نہیں گئیں، کچھ نہیں مٹتا۔ صرف ایپ کے صفحوں کی پرانی نقل ہٹتی ہے، اگلی بار نیٹ کے ساتھ کھولنے پر نئی خود آ جاتی ہے۔</p>
+  </div>
+  <button id="go" type="button">🧹 پرانی فائلیں صاف کریں</button>
+  <div id="log"></div>
+  <a id="back" class="btn alt" href="./" style="display:none">📲 ایپ کھولیں (نیٹ چلتا ہو)</a>
+</div>
+<script>
+(function () {
+  var logEl = document.getElementById('log');
+  function say(t, cls) { var d = document.createElement('div'); if (cls) d.className = cls; d.textContent = t; logEl.appendChild(d); }
+  function step(p, okMsg, failMsg) {
+    return Promise.resolve().then(function () { return p(); }).then(function (n) { say(okMsg(n)); }, function () { say(failMsg); });
+  }
+  function unregSW() {
+    if (!('serviceWorker' in navigator)) return Promise.resolve(0);
+    return navigator.serviceWorker.getRegistrations().then(function (rs) {
+      return Promise.all(rs.map(function (r) { return r.unregister(); })).then(function () { return rs.length; });
+    });
+  }
+  function delCaches() {
+    if (!window.caches) return Promise.resolve(0);
+    return caches.keys().then(function (ks) {
+      var mine = ks.filter(function (k) { return /^ledger-/.test(k); });
+      return Promise.all(mine.map(function (k) { return caches.delete(k); })).then(function () { return mine.length; });
+    });
+  }
+  function delIdb() {
+    return new Promise(function (res) {
+      if (!window.indexedDB) return res(0);
+      var done = false, r;
+      try { r = indexedDB.deleteDatabase('ledger_offline_v1'); } catch (e) { return res(0); }
+      r.onsuccess = function () { if (!done) { done = true; res(1); } };
+      r.onerror = function () { if (!done) { done = true; res(0); } };
+      r.onblocked = function () { setTimeout(function () { if (!done) { done = true; res(1); } }, 1500); };
+      setTimeout(function () { if (!done) { done = true; res(0); } }, 4000);
+    });
+  }
+  document.getElementById('go').addEventListener('click', function () {
+    var b = this; b.disabled = true; logEl.textContent = '';
+    step(unregSW, function (n) { return '✔ سروس ورکر ہٹایا (' + n + ')'; }, '⚠️ سروس ورکر نہیں ہٹ سکا')
+      .then(function () { return step(delCaches, function (n) { return '✔ محفوظ فائلیں صاف (' + n + ')'; }, '⚠️ محفوظ فائلیں صاف نہیں ہوئیں'); })
+      .then(function () { return step(delIdb, function (n) { return '✔ صفحوں کا آف لائن ذخیرہ صاف'; }, '⚠️ آف لائن ذخیرہ صاف نہیں ہوا'); })
+      .then(function () {
+        say('✅ صفائی مکمل۔ اب نیچے والا بٹن دبائیں — پہلی بار نیٹ کے ساتھ کھولیں، چند سیکنڈ میں نئی ایپ خود محفوظ ہو جائے گی۔', 'ok');
+        document.getElementById('back').style.display = 'block';
+        b.style.display = 'none';
+        window.__resetDone = true;
+      });
+  });
+})();
+</script>
+</body>
+</html>
